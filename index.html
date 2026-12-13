@@ -1,0 +1,329 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>曆法轉換大全 — 國曆／農曆／干支／節氣</title>
+<style>
+:root{--bg:#f6f1e7;--card:#fffdf7;--ink:#2b2118;--mut:#7a6a58;--acc:#b03a2e;--acc2:#1f6f5b;--line:#e3d7c3}
+*{box-sizing:border-box}
+body{margin:0;font-family:"Noto Sans TC","PingFang TC","Microsoft JhengHei",system-ui,sans-serif;background:var(--bg);color:var(--ink);line-height:1.55}
+header{background:linear-gradient(135deg,#7c241c,#b03a2e 55%,#c96f2e);color:#fff;padding:26px 16px 20px;text-align:center}
+header h1{margin:0;font-size:1.7rem;letter-spacing:.08em}
+header p{margin:6px 0 0;opacity:.92;font-size:.92rem}
+main{max-width:920px;margin:0 auto;padding:16px 12px 30px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px;margin:14px 0;box-shadow:0 2px 8px rgba(90,60,20,.07)}
+.card h2{margin:0 0 10px;font-size:1.12rem;color:var(--acc)}
+.today{display:flex;flex-wrap:wrap;gap:8px;align-items:baseline}
+.today .big{font-size:1.5rem;font-weight:700}
+.chip{display:inline-block;background:#f3e8d5;border:1px solid var(--line);border-radius:999px;padding:2px 11px;font-size:.88rem}
+label{font-size:.9rem;color:var(--mut);display:block;margin:8px 0 4px}
+input[type=date],select,input[type=number]{width:100%;padding:10px;font-size:1rem;border:1px solid var(--line);border-radius:9px;background:#fff;color:var(--ink)}
+.row{display:grid;grid-template-columns:1fr;gap:10px}
+@media(min-width:640px){.row{grid-template-columns:1fr 1fr}.row3{grid-template-columns:1fr 1fr 1fr 1fr}}
+.row3{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+button{background:var(--acc);color:#fff;border:0;border-radius:9px;padding:11px 18px;font-size:1rem;cursor:pointer;margin-top:12px}
+button:active{transform:translateY(1px)}
+button.ghost{background:#fff;color:var(--acc);border:1px solid var(--acc)}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px;margin-top:12px}
+.cell{border:1px solid var(--line);border-radius:11px;padding:10px;background:#fff}
+.cell .k{font-size:.8rem;color:var(--mut)}
+.cell .v{font-size:1.18rem;font-weight:700;margin-top:2px}
+.cell .s{font-size:.82rem;color:var(--mut)}
+.err{color:var(--acc);font-weight:600;margin-top:10px;min-height:1.2em}
+table{width:100%;border-collapse:collapse;font-size:.92rem}
+th,td{border-bottom:1px solid var(--line);padding:6px 8px;text-align:left}
+tr.now td{background:#fbeedd;font-weight:700}
+.note{font-size:.86rem;color:var(--mut)}
+footer{max-width:920px;margin:0 auto;padding:0 16px 34px;color:var(--mut);font-size:.85rem}
+</style>
+</head>
+<body>
+<header>
+<h1>🗓️ 曆法轉換大全</h1>
+<p>國曆 ⇄ 農曆 · 干支 · 生肖 · 二十四節氣 · 民國年</p>
+</header>
+<main>
+<section class="card">
+<h2>今日曆法</h2>
+<div class="today" id="todayBox"></div>
+</section>
+
+<section class="card">
+<h2>國曆 → 農曆</h2>
+<label for="dateInput">選擇國曆日期（支援 1900-01-31 ～ 2100-12-31）</label>
+<input type="date" id="dateInput" min="1900-01-31" max="2100-12-31">
+<button id="todayBtn" class="ghost" type="button">回到今天</button>
+<div class="err" id="errBox" role="alert"></div>
+<div class="grid" id="resultGrid"></div>
+<p class="note">干支月依節氣（太陽黃經近似值）劃分；節氣日期為天文近似計算，可能與官方曆書相差約 1 日，僅供參考。</p>
+</section>
+
+<section class="card">
+<h2>農曆 → 國曆（反查）</h2>
+<div class="row3">
+<div><label for="ly">農曆年（1900–2100）</label><input type="number" id="ly" min="1900" max="2100"></div>
+<div><label for="lm">農曆月</label><select id="lm"></select></div>
+<div><label for="ld">農曆日</label><select id="ld"></select></div>
+<div><label for="lleap">閏月</label><select id="lleap"><option value="0">平月</option><option value="1">閏月</option></select></div>
+</div>
+<button id="revBtn" type="button">反查國曆</button>
+<div class="err" id="revErr" role="alert"></div>
+<div id="revResult" style="font-size:1.15rem;font-weight:700;margin-top:8px"></div>
+<p class="note">若該年無此閏月或該月天數不足，將顯示錯誤提示，不會自動進位。</p>
+</section>
+
+<section class="card">
+<h2 id="termTitle">二十四節氣（近似）</h2>
+<label for="termYear">年份</label>
+<input type="number" id="termYear" min="1900" max="2100">
+<div style="overflow-x:auto;margin-top:10px"><table>
+<thead><tr><th>節氣</th><th>太陽黃經</th><th>近似日期</th><th>說明</th></tr></thead>
+<tbody id="termBody"></tbody>
+</table></div>
+<p class="note">以低精度太陽黃經公式求解（近似），日期可能與中央氣象署曆書相差約 1 日。</p>
+</section>
+
+<section class="card">
+<h2>演算法與範圍說明</h2>
+<ul class="note" style="margin:0;padding-left:1.2em">
+<li>農曆：內建 1900–2100 年曆表（每月大小與閏月編碼），以 1900-01-31 為農曆 1900 年正月初一逐日推算；超出範圍不提供結果。</li>
+<li>干支日：以 1949-10-01 為甲子日逐日推算（與 2024-01-01 甲子日互相驗證）。</li>
+<li>生肖：以農曆年（正月初一）為界；命理慣例以立春為界者可能不同。</li>
+<li>節氣與干支月：太陽黃經近似公式，誤差約 ±1 日，標示「近似」。</li>
+<li>民國年 = 西元年 − 1911；1911 年（含）以前顯示「民國前」。</li>
+</ul>
+</section>
+</main>
+<footer>
+<p><strong>免責聲明：</strong>本網站為非營利教育／資訊用途。農曆換算依內建曆表（1900–2100），節氣為天文近似計算，可能與官方曆書有約 1 日誤差；重要日期（婚喪、祭祀、法律期限等）請以中央氣象署或正式曆書為準，本站不負任何責任。</p>
+</footer>
+<script>
+"use strict";
+/* 農曆曆表 1900-2100：低4位=閏月(0=無)，0x10000=閏月30天，0x8000..0x10=正月..臘月大小 */
+var LUNAR_INFO=[0x04bd8,0x04ae0,0x0a570,0x054d5,0x0d260,0x0d950,0x16554,0x056a0,0x09ad0,0x055d2,
+0x04ae0,0x0a5b6,0x0a4d0,0x0d250,0x1d255,0x0b540,0x0d6a0,0x0ada2,0x095b0,0x14977,
+0x04970,0x0a4b0,0x0b4b5,0x06a50,0x06d40,0x1ab54,0x02b60,0x09570,0x052f2,0x04970,
+0x06566,0x0d4a0,0x0ea50,0x06e95,0x05ad0,0x02b60,0x186e3,0x092e0,0x1c8d7,0x0c950,
+0x0d4a0,0x1d8a6,0x0b550,0x056a0,0x1a5b4,0x025d0,0x092d0,0x0d2b2,0x0a950,0x0b557,
+0x06ca0,0x0b550,0x15355,0x04da0,0x0a5b0,0x14573,0x052b0,0x0a9a8,0x0e950,0x06aa0,
+0x0aea6,0x0ab50,0x04b60,0x0aae4,0x0a570,0x05260,0x0f263,0x0d950,0x05b57,0x056a0,
+0x096d0,0x04dd5,0x04ad0,0x0a4d0,0x0d4d4,0x0d250,0x0d558,0x0b540,0x0b6a0,0x195a6,
+0x095b0,0x049b0,0x0a974,0x0a4b0,0x0b27a,0x06a50,0x06d40,0x0af46,0x0ab60,0x09570,
+0x04af5,0x04970,0x064b0,0x074a3,0x0ea50,0x06b58,0x055c0,0x0ab60,0x096d5,0x092e0,
+0x0c960,0x0d954,0x0d4a0,0x0da50,0x07552,0x056a0,0x0abb7,0x025d0,0x092d0,0x0cab5,
+0x0a950,0x0b4a0,0x0baa4,0x0ad50,0x055d9,0x04ba0,0x0a5b0,0x15176,0x052b0,0x0a930,
+0x07954,0x06aa0,0x0ad50,0x05b52,0x04b60,0x0a6e6,0x0a4e0,0x0d260,0x0ea65,0x0d530,
+0x05aa0,0x076a3,0x096d0,0x04afb,0x04ad0,0x0a4d0,0x1d0b6,0x0d250,0x0d520,0x0dd45,
+0x0b5a0,0x056d0,0x055b2,0x049b0,0x0a577,0x0a4b0,0x0aa50,0x1b255,0x06d20,0x0ada0,
+0x14b63,0x09370,0x049f8,0x04970,0x064b0,0x168a6,0x0ea50,0x06b20,0x1a6c4,0x0aae0,
+0x0a2e0,0x0d2e3,0x0c960,0x0d557,0x0d4a0,0x0da50,0x05d55,0x056a0,0x0a6d0,0x055d4,
+0x052d0,0x0a9b8,0x0a950,0x0b4a0,0x0b6a6,0x0ad50,0x055a0,0x0aba4,0x0a5b0,0x052b0,
+0x0b273,0x06930,0x07337,0x06aa0,0x0ad50,0x14b55,0x04b60,0x0a570,0x054e4,0x0d160,
+0x0e968,0x0d520,0x0daa0,0x16aa6,0x056d0,0x04ae0,0x0a9d4,0x0a2d0,0x0d150,0x0f252,
+0x0d520];
+var STEMS="甲乙丙丁戊己庚辛壬癸",BRANCHES="子丑寅卯辰巳午未申酉戌亥";
+var ZODIAC="鼠牛虎兔龍蛇馬羊猴雞狗豬";
+var LMONTHS=["正","二","三","四","五","六","七","八","九","十","冬","臘"];
+var WEEK=["日","一","二","三","四","五","六"];
+var TERMS=[["小寒",285,"天氣漸寒"],["大寒",300,"一年最冷時段"],["立春",315,"春季開始"],["雨水",330,"降雨漸增"],
+["驚蟄",345,"春雷乍響"],["春分",0,"晝夜等長"],["清明",15,"掃墓祭祖"],["穀雨",30,"雨生百穀"],
+["立夏",45,"夏季開始"],["小滿",60,"麥粒漸滿"],["芒種",75,"忙著播種"],["夏至",90,"白晝最長"],
+["小暑",105,"天氣漸熱"],["大暑",120,"一年最熱時段"],["立秋",135,"秋季開始"],["處暑",150,"暑氣漸退"],
+["白露",165,"露水凝結"],["秋分",180,"晝夜等長"],["寒露",195,"露水漸涼"],["霜降",210,"開始降霜"],
+["立冬",225,"冬季開始"],["小雪",240,"開始下雪"],["大雪",255,"雪量漸大"],["冬至",270,"白晝最短，湯圓節"]];
+var DAY=86400000;
+function utc(y,m,d){return Date.UTC(y,m-1,d);}
+function leapMonth(y){return LUNAR_INFO[y-1900]&0xf;}
+function leapDays(y){if(!leapMonth(y))return 0;return (LUNAR_INFO[y-1900]&0x10000)?30:29;}
+function monthDays(y,m){return (LUNAR_INFO[y-1900]&(0x10000>>m))?30:29;}
+function yearDays(y){var s=348;for(var i=0x8000;i>0x8;i>>=1)if(LUNAR_INFO[y-1900]&i)s++;return s+leapDays(y);}
+
+function solarToLunar(y,m,d){
+  var t=utc(y,m,d),base=utc(1900,1,31);
+  if(t<base||t>utc(2100,12,31))return null;
+  var offset=Math.round((t-base)/DAY),ly=1900,temp=0;
+  while(ly<=2100){temp=yearDays(ly);if(offset<temp)break;offset-=temp;ly++;}
+  if(ly>2100)return null;
+  var lm=1,isLeap=false,leap=leapMonth(ly);
+  while(lm<=12){
+    if(leap&&lm===leap+1&&!isLeap){ /* 閏月在 leap 月之後 */
+      temp=leapDays(ly);
+      if(offset<temp){isLeap=true;lm=leap;break;}
+      offset-=temp;
+    }
+    temp=monthDays(ly,lm);
+    if(offset<temp)break;
+    offset-=temp;lm++;
+  }
+  return {year:ly,month:lm,day:offset+1,isLeap:isLeap};
+}
+function lunarToSolar(ly,lm,ld,isLeap){
+  if(ly<1900||ly>2100||lm<1||lm>12||ld<1)return null;
+  var leap=leapMonth(ly);
+  if(isLeap&&leap!==lm)return null;
+  var md=isLeap?leapDays(ly):monthDays(ly,lm);
+  if(ld>md)return null;
+  var offset=0,y,m;
+  for(y=1900;y<ly;y++)offset+=yearDays(y);
+  for(m=1;m<lm;m++){offset+=monthDays(ly,m);if(m===leap)offset+=leapDays(ly);}
+  if(isLeap)offset+=monthDays(ly,lm);
+  offset+=ld-1;
+  var t=new Date(utc(1900,1,31)+offset*DAY);
+  return {year:t.getUTCFullYear(),month:t.getUTCMonth()+1,day:t.getUTCDate()};
+}
+function ganzhiYear(ly){var i=((ly-4)%60+60)%60;return STEMS[i%10]+BRANCHES[i%12];}
+function zodiacOf(ly){return ZODIAC[((ly-4)%12+12)%12];}
+function ganzhiDay(y,m,d){
+  var diff=Math.round((utc(y,m,d)-utc(1949,10,1))/DAY);
+  var i=((diff%60)+60)%60;return STEMS[i%10]+BRANCHES[i%12];
+}
+/* 太陽黃經近似（低精度公式） */
+function sunLongitude(y,m,d){
+  var n=(utc(y,m,d)-utc(2000,1,1))/DAY+0.5; /* 約當日中午 */
+  var L=(280.460+0.9856474*n)%360,g=(357.528+0.9856003*n)*Math.PI/180;
+  var lam=L+1.915*Math.sin(g)+0.020*Math.sin(2*g);
+  return ((lam%360)+360)%360;
+}
+function ganzhiMonth(y,m,d,ly){
+  /* 立春(315°)起寅月；年干以立春為界近似：黃經>=315且月份在年初用當年，簡化以農曆年干起五虎遁 */
+  var lon=sunLongitude(y,m,d);
+  var idx=Math.floor((((lon-315)%360)+360)%360/30); /* 0=寅 */
+  var branch=(2+idx)%12;
+  var yearStem=((ly-4)%10+10)%10;
+  var firstStem=(yearStem%5)*2+2; /* 五虎遁：寅月天干 */
+  var stem=(firstStem+idx)%10;
+  return STEMS[stem]+BRANCHES[branch];
+}
+function termDate(year,lonTarget){
+  /* 在該年內找黃經跨越目標的日期（近似） */
+  var prev=null;
+  for(var t=utc(year,1,1);t<=utc(year,12,31);t+=DAY){
+    var dt=new Date(t),lon=sunLongitude(dt.getUTCFullYear(),dt.getUTCMonth()+1,dt.getUTCDate());
+    if(prev!==null){
+      var a=((prev-lonTarget)%360+360)%360,b=((lon-lonTarget)%360+360)%360;
+      if(a>300&&b<60){ /* 跨越 */
+        return {year:year,month:dt.getUTCMonth()+1,day:dt.getUTCDate()};
+      }
+    }
+    prev=lon;
+  }
+  return null;
+}
+var _termCache={};
+function termsOfYear(year){
+  if(_termCache[year])return _termCache[year];
+  var out=TERMS.map(function(t){
+    var dt=termDate(year,t[1]);
+    return {name:t[0],longitude:t[1],desc:t[2],date:dt};
+  }).sort(function(a,b){return utc(a.date.year,a.date.month,a.date.day)-utc(b.date.year,b.date.month,b.date.day);});
+  _termCache[year]=out;return out;
+}
+function currentTerm(y,m,d){
+  var list=termsOfYear(y).concat(termsOfYear(y-1).slice(-2));
+  var t=utc(y,m,d),best=null,next=null;
+  list.forEach(function(x){
+    var xt=utc(x.date.year,x.date.month,x.date.day);
+    if(xt<=t&&(!best||xt>utc(best.date.year,best.date.month,best.date.day)))best=x;
+    if(xt>t&&(!next||xt<utc(next.date.year,next.date.month,next.date.day)))next=x;
+  });
+  if(!next){var nl=termsOfYear(y+1);next=nl[0];}
+  return {current:best,next:next,
+    daysSince:best?Math.round((t-utc(best.date.year,best.date.month,best.date.day))/DAY):null,
+    daysToNext:next?Math.round((utc(next.date.year,next.date.month,next.date.day)-t)/DAY):null};
+}
+function rocYear(y){return y>1911?("民國 "+(y-1911)+" 年"):("民國前 "+(1912-y)+" 年");}
+function lunarDayName(d){
+  var tens=["初","十","廿","卅"],ones="一二三四五六七八九十";
+  if(d===10)return "初十";if(d===20)return "二十";if(d===30)return "三十";
+  return tens[Math.floor(d/10)]+ones[(d%10)-1];
+}
+function lunarText(l){return "農曆 "+l.year+" 年 "+(l.isLeap?"閏":"")+LMONTHS[l.month-1]+"月"+lunarDayName(l.day);}
+function convert(y,m,d){
+  var l=solarToLunar(y,m,d);if(!l)return null;
+  var wd=new Date(utc(y,m,d)).getUTCDay();
+  var ct=currentTerm(y,m,d);
+  return {solar:{year:y,month:m,day:d},lunar:l,lunarText:lunarText(l),
+    ganzhiYear:ganzhiYear(l.year),ganzhiMonth:ganzhiMonth(y,m,d,l.year),ganzhiDay:ganzhiDay(y,m,d),
+    zodiac:zodiacOf(l.year),weekday:WEEK[wd],roc:rocYear(y),term:ct,
+    sunLongitude:sunLongitude(y,m,d)};
+}
+function fmt(dt){return dt.year+"-"+String(dt.month).padStart(2,"0")+"-"+String(dt.day).padStart(2,"0");}
+
+/* ---------- UI ---------- */
+var $=function(id){return document.getElementById(id);};
+function cell(k,v,s){return '<div class="cell"><div class="k">'+k+'</div><div class="v">'+v+'</div>'+(s?'<div class="s">'+s+'</div>':'')+'</div>';}
+function renderResult(y,m,d){
+  var r=convert(y,m,d);
+  if(!r){$("errBox").textContent="日期超出支援範圍（1900-01-31 ～ 2100-12-31）。";$("resultGrid").innerHTML="";return null;}
+  $("errBox").textContent="";
+  var termTxt=r.term.current?r.term.current.name+"（近似，"+fmt(r.term.current.date)+" 起，已 "+r.term.daysSince+" 天）":"—";
+  var nextTxt=r.term.next?r.term.next.name+"（近似 "+fmt(r.term.next.date)+"，還有 "+r.term.daysToNext+" 天）":"—";
+  $("resultGrid").innerHTML=
+    cell("國曆",y+" 年 "+m+" 月 "+d+" 日","星期"+r.weekday+" · "+r.roc)+
+    cell("農曆",(r.lunar.isLeap?"閏":"")+LMONTHS[r.lunar.month-1]+"月"+lunarDayName(r.lunar.day),r.lunar.year+" 年")+
+    cell("干支年",r.ganzhiYear+" 年","生肖："+r.zodiac)+
+    cell("干支月（節氣近似）",r.ganzhiMonth+" 月","太陽黃經約 "+r.sunLongitude.toFixed(1)+"°")+
+    cell("干支日",r.ganzhiDay+" 日","")+
+    cell("目前節氣（近似）",r.term.current?r.term.current.name:"—",termTxt)+
+    cell("下一節氣（近似）",r.term.next?r.term.next.name:"—",nextTxt)+
+    cell("民國年",r.roc,"西元 "+y+" 年");
+  return r;
+}
+function renderTerms(year){
+  $("termTitle").textContent=year+" 年二十四節氣（近似）";
+  var now=new Date(),todayStr=fmt({year:now.getFullYear(),month:now.getMonth()+1,day:now.getDate()});
+  $("termBody").innerHTML=termsOfYear(year).map(function(t){
+    var ds=fmt(t.date);
+    return '<tr'+(ds===todayStr?' class="now"':'')+'><td>'+t.name+'</td><td>'+t.longitude+'°</td><td>'+ds+'</td><td>'+t.desc+'</td></tr>';
+  }).join("");
+}
+function setDateInput(dt){
+  $("dateInput").value=fmt({year:dt.getFullYear(),month:dt.getMonth()+1,day:dt.getDate()});
+  renderResult(dt.getFullYear(),dt.getMonth()+1,dt.getDate());
+}
+function init(){
+  var now=new Date();
+  var r=convert(now.getFullYear(),now.getMonth()+1,now.getDate());
+  $("todayBox").innerHTML='<span class="big">'+now.getFullYear()+" 年 "+(now.getMonth()+1)+" 月 "+now.getDate()+" 日（星期"+WEEK[now.getDay()]+"）</span>"+
+    '<span class="chip">'+r.lunarText+'</span><span class="chip">'+r.ganzhiYear+" 年 · 生肖"+r.zodiac+'</span>'+
+    '<span class="chip">'+r.ganzhiMonth+" 月 "+r.ganzhiDay+' 日</span><span class="chip">'+r.roc+'</span>'+
+    (r.term.current?'<span class="chip">節氣：'+r.term.current.name+"（近似）</span>":"");
+  setDateInput(now);
+  $("dateInput").addEventListener("change",function(){
+    var v=this.value;if(!v)return;
+    var p=v.split("-").map(Number);renderResult(p[0],p[1],p[2]);
+    $("termYear").value=p[0];renderTerms(p[0]);
+  });
+  $("todayBtn").addEventListener("click",function(){setDateInput(new Date());});
+  var lm=$("lm"),ld=$("ld"),i;
+  for(i=1;i<=12;i++)lm.innerHTML+='<option value="'+i+'">'+LMONTHS[i-1]+"月</option>";
+  for(i=1;i<=30;i++)ld.innerHTML+='<option value="'+i+'">'+lunarDayName(i)+"</option>";
+  $("ly").value=r.lunar.year;lm.value=r.lunar.month;ld.value=r.lunar.day;
+  $("lleap").value=r.lunar.isLeap?"1":"0";
+  $("revBtn").addEventListener("click",function(){
+    var ly=+ $("ly").value,mo=+lm.value,da=+ld.value,lp=$("lleap").value==="1";
+    var s=lunarToSolar(ly,mo,da,lp);
+    if(!s){
+      $("revErr").textContent="查無此農曆日期：請確認年份在 1900–2100、該年確有此閏月，且該月天數足夠。";
+      $("revResult").textContent="";return;
+    }
+    $("revErr").textContent="";
+    var rr=convert(s.year,s.month,s.day);
+    $("revResult").textContent="農曆 "+ly+" 年 "+(lp?"閏":"")+LMONTHS[mo-1]+"月"+lunarDayName(da)+
+      " ＝ 國曆 "+s.year+" 年 "+s.month+" 月 "+s.day+" 日（星期"+rr.weekday+"，"+rr.roc+"）";
+  });
+  $("termYear").value=now.getFullYear();
+  renderTerms(now.getFullYear());
+  $("termYear").addEventListener("change",function(){
+    var y=+this.value;if(y>=1900&&y<=2100)renderTerms(y);
+  });
+}
+window.__app={LUNAR_INFO:LUNAR_INFO,TERMS:TERMS,solarToLunar:solarToLunar,lunarToSolar:lunarToSolar,
+  convert:convert,ganzhiYear:ganzhiYear,ganzhiMonth:ganzhiMonth,ganzhiDay:ganzhiDay,zodiacOf:zodiacOf,
+  sunLongitude:sunLongitude,termsOfYear:termsOfYear,currentTerm:currentTerm,rocYear:rocYear,
+  lunarDayName:lunarDayName,leapMonth:leapMonth,monthDays:monthDays,yearDays:yearDays,renderResult:renderResult};
+init();
+</script>
+</body>
+</html>
